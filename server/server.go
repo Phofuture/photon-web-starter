@@ -10,7 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	
+
 	"github.com/dennesshen/photon-core-starter/bean"
 	"github.com/dennesshen/photon-core-starter/log"
 	"github.com/dlclark/regexp2"
@@ -47,7 +47,7 @@ func init() {
 func RunServer(ctx context.Context) error {
 	setupGlobalMiddleware(server)
 	setupControllers(server)
-	
+
 	port := config.Server.Port
 	go func() {
 		defer func() {
@@ -79,7 +79,7 @@ func setupControllers(server *fiber.App) {
 		msg := fmt.Sprintf("[web-starter]context path is invalid, path: %s", contextPath)
 		panic(msg)
 	}
-	
+
 	wholeApiInstance := make([]apiInstance, 0)
 	for _, controller := range getControllerBeans() {
 		slog.Info("Registering controller:", "path", controller.GetControllerPath())
@@ -90,11 +90,11 @@ func setupControllers(server *fiber.App) {
 		}
 		controllerValue := reflect.ValueOf(controller).Elem()
 		controllerType := controllerValue.Type()
-		
+
 		var apiIndex []int
 		var middlewareIndex []int
 		for i := range controllerType.NumField() {
-			
+
 			field := controllerType.Field(i)
 			kind := field.Tag.Get("kind")
 			switch strings.ToLower(kind) {
@@ -105,19 +105,19 @@ func setupControllers(server *fiber.App) {
 			}
 		}
 		apiList := make([]apiInstance, 0)
-		
+
 		for _, i := range apiIndex {
 			field := controllerType.Field(i)
 			valueField := controllerValue.Field(i)
 			setupApi(&apiList, &field, &valueField)
 		}
-		
+
 		for _, i := range middlewareIndex {
 			field := controllerType.Field(i)
 			valueField := controllerValue.Field(i)
 			setupMiddleware(&apiList, &field, &valueField)
 		}
-		
+
 		rootPath := ""
 		if contextPath != "" && contextPath != "/" {
 			rootPath = contextPath
@@ -130,11 +130,11 @@ func setupControllers(server *fiber.App) {
 		}
 		wholeApiInstance = append(wholeApiInstance, apiList...)
 	}
-	
+
 	apiPathList := make([]string, 0)
 	for i := range wholeApiInstance {
 		api := wholeApiInstance[i]
-		
+
 		if slices.Contains(apiPathList, api.Path) {
 			msg := fmt.Sprintf("[web-starter]api path %s is duplicated", api.Path)
 			panic(msg)
@@ -150,11 +150,11 @@ func setupMiddleware(apiList *[]apiInstance, field *reflect.StructField, valueFi
 	if !ok || handler == nil {
 		return
 	}
-	
+
 	path := field.Tag.Get("path")
 	prefix := field.Tag.Get("prefix")
 	regex := field.Tag.Get("regex")
-	
+
 	if path != "" {
 		for i := range *apiList {
 			if (*apiList)[i].Path == path {
@@ -167,12 +167,12 @@ func setupMiddleware(apiList *[]apiInstance, field *reflect.StructField, valueFi
 	if prefix != "" {
 		regexStr = fmt.Sprintf("^%s", prefix)
 	}
-	
+
 	if regexStr == "" {
 		msg := fmt.Sprintf("[web-starter]middleware %s : path, prefix or regex should not all be empty", field.Name)
 		panic(msg)
 	}
-	
+
 	pattern, err := regexp2.Compile(regexStr, 0)
 	if err != nil {
 		msg := fmt.Sprintf("[web-starter]middleware %s : regex is invalid, regex pattern: %s", field.Name, regexStr)
@@ -189,34 +189,42 @@ func setupApi(apiList *[]apiInstance, field *reflect.StructField, valueField *re
 	path := field.Tag.Get("path")
 	method := strings.ToUpper(field.Tag.Get("method"))
 	var finalHandler fiber.Handler
-	
+
 	if method == "" || path == "" {
 		return
 	}
-	
+
 	if handler, ok := valueField.Interface().(fiber.Handler); ok {
 		if handler == nil {
 			msg := fmt.Sprintf("[web-starter]function %s : fiber handler should not be nil", field.Name)
 			panic(msg)
 		}
 		finalHandler = handler
-		
+
 	} else if field.Type.Kind() == reflect.Func {
-		
+
 		if valueField.IsNil() {
 			msg := fmt.Sprintf("[web-starter]function %s : function should not be nil", field.Name)
 			panic(msg)
 		}
-		if field.Type.NumOut() != 2 {
-			msg := fmt.Sprintf("[web-starter]function %s : must have 2 return values", field.Name)
-			panic(msg)
-		}
+
+		numOut := field.Type.NumOut()
 		errType := reflect.TypeOf((*error)(nil)).Elem()
-		if field.Type.Out(1) != errType {
-			msg := fmt.Sprintf("[web-starter]function %s : second return value must be error", field.Name)
+
+		if numOut <= 0 || numOut > 2 {
+			msg := fmt.Sprintf("[web-starter]function %s : must have 1 or 2 return values", field.Name)
 			panic(msg)
 		}
-		
+
+		if field.Type.Out(numOut-1) != errType {
+			msg := fmt.Sprintf(
+				"[web-starter]function %s : the %dth return value must be error type",
+				field.Name,
+				numOut,
+			)
+			panic(msg)
+		}
+
 		finalHandler = func(ctx *fiber.Ctx) error {
 			params, err := Assemble(ctx, field)
 			if err != nil {
@@ -225,20 +233,33 @@ func setupApi(apiList *[]apiInstance, field *reflect.StructField, valueField *re
 			if err = Validate(params); err != nil {
 				return err
 			}
-			
+
 			results := valueField.Call(params)
-			if err := results[1]; err.IsNil() {
-				return ctx.JSON(results[0].Interface())
+			var errResult, response reflect.Value
+
+			errResult = results[0]
+			if len(results) == 2 {
+				response = results[0]
+				errResult = results[1]
 			}
-			return results[1].Interface().(error)
+
+			if !errResult.IsNil() {
+				return errResult.Interface().(error)
+			}
+
+			if response.IsValid() {
+				return ctx.JSON(response.Interface())
+			}
+
+			return nil
 		}
 	}
-	
+
 	if finalHandler == nil {
 		msg := fmt.Sprintf("[web-starter]function %s : handler type is unknown, not supported", field.Name)
 		panic(msg)
 	}
-	
+
 	*apiList = append(*apiList, apiInstance{
 		Path:         path,
 		Method:       method,
@@ -252,7 +273,7 @@ func setupGlobalMiddleware(server *fiber.App) {
 	sort.Slice(middlewares, func(i, j int) bool {
 		return middlewares[i].GetPriority() <= middlewares[j].GetPriority()
 	})
-	
+
 	for _, middleware := range middlewares {
 		server.Use(middleware.GetPathPrefix(), middleware.GetMiddleware())
 	}
