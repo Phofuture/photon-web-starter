@@ -3,13 +3,13 @@ module github.com/Phofuture/photon-web-starter
 go 1.23.0
 
 require (
-	github.com/Phofuture/photon-core-starter v1.0.3
 	github.com/dlclark/regexp2 v1.11.4
 	github.com/go-playground/validator/v10 v10.22.1
 	github.com/gofiber/fiber/v2 v2.52.6
 )
 
 require (
+	github.com/Phofuture/photon-core-starter v0.0.0-20250916060707-12acf34d9318 // indirect
 	github.com/andybalholm/brotli v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.8.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.3 // indirect
