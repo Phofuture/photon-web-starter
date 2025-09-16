@@ -1,8 +1,8 @@
 package webStarter
 
 import (
-	"github.com/dennesshen/photon-core-starter/core"
-	"github.com/dennesshen/photon-web-starter/server"
+	"github.com/Phofuture/photon-core-starter/core"
+	"github.com/Phofuture/photon-web-starter/server"
 )
 
 func init() {
