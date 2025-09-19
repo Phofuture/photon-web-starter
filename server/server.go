@@ -16,7 +16,6 @@ import (
 	"github.com/Phofuture/photon-core-starter/log"
 	"github.com/dlclark/regexp2"
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cors"
 )
 
 const (
@@ -44,11 +43,6 @@ func init() {
 		return ctx.Next()
 	})
 
-	// TODO: 開發階段用，待移除
-	server.Use(cors.New(cors.Config{
-		AllowOrigins: "*",
-		AllowHeaders: "Origin, Content-Type, Accept, Authorization",
-	}))
 	bean.RegisterBeanPtr(server)
 }
 
