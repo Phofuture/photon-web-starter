@@ -59,7 +59,9 @@ func RunServer(ctx context.Context) error {
 			}
 		}()
 		err := server.Listen(":" + port)
+		log.Logger().Info(ctx, "server listen", "port", port)
 		if err != nil {
+			log.Logger().Error(ctx, "server listen error", "error", err)
 			ctx.Value(photonCoreStarter.ContextSendSign{}).(func())()
 		}
 	}()
