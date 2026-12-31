@@ -52,7 +52,7 @@ func Validate(items []reflect.Value) (err error) {
 				errMsgs = append(errMsgs, fmt.Sprintf(
 					"[%s]: '%v' | Needs to implement '%s%s'",
 					vErr.Field(),
-					vErr.Value(),
+					truncateValue(vErr.Value()),
 					vErr.Tag(),
 					limitStr,
 				))
@@ -68,6 +68,17 @@ func Validate(items []reflect.Value) (err error) {
 
 	}
 	return
+}
+
+// 錯誤訊息會回給呼叫方，值太長時截短
+const maxErrValueLen = 200
+
+func truncateValue(value any) string {
+	s := fmt.Sprint(value)
+	if len(s) <= maxErrValueLen {
+		return s
+	}
+	return strings.ToValidUTF8(s[:maxErrValueLen], "") + "..."
 }
 
 func toPointer(item reflect.Value) (pointer reflect.Value, ok bool) {
