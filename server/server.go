@@ -42,6 +42,7 @@ func init() {
 		}()
 		return ctx.Next()
 	})
+	server.Use(rejectCompressedBody)
 
 	bean.RegisterBeanPtr(server)
 }
